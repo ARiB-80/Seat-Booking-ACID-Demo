@@ -2,12 +2,16 @@
 // Opens the SQLite database, creates the tables and adds demo data.
 // Every other backend file gets the database connection from here.
 
+const fs = require("fs");
 const path = require("path");
 const Database = require("better-sqlite3");
 
 // [DURABILITY] The data lives in a real file on disk (booking.db), not in
 // memory. Anything that is committed is still there after a restart.
-const DB_FILE = path.join(__dirname, "booking.db");
+// DB_PATH lets a host choose the location. On Render it points at a
+// persistent disk (/var/data/booking.db) that survives redeploys.
+const DB_FILE = process.env.DB_PATH || path.join(__dirname, "booking.db");
+fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
 const db = new Database(DB_FILE);
 
 // [DURABILITY] WAL (Write-Ahead Logging) writes each change to a log file

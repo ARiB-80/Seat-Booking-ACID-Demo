@@ -16,7 +16,7 @@ import styles from "./page.module.css";
 
 const MAX_SEATS = 5;
 const POLL_INTERVAL_MS = 3000;
-const OFFLINE_TEXT = "Cannot reach the booking server. Is it running on port 4000?";
+const OFFLINE_TEXT = "Cannot reach the booking server. It may be starting up, so try again in a moment.";
 
 // ["B3"] -> "Seat B3 was"   ["B3", "B4"] -> "Seats B3, B4 were"
 function seatPhrase(seatNumbers: string[]): string {

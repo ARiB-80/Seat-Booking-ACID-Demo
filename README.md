@@ -145,6 +145,57 @@ All tests PASSED.
 
 ---
 
+## Deploying (frontend on Vercel, backend on Render)
+
+The Next.js site goes to **Vercel** and the Express API + SQLite go to **Render**. The browser only talks to the Vercel site: Vercel forwards `/api/*` to Render (the rewrite in `client/next.config.ts`), so there is still no CORS.
+
+Why not put the backend on Vercel too? Vercel runs code as short-lived serverless functions with a temporary disk that is not shared between instances. `booking.db` would keep disappearing (no Durability), and two instances with two separate copies could each sell the same seat.
+
+### 1. Push the project to GitHub
+
+Create an empty repository on GitHub, then:
+
+```bash
+git remote add origin https://github.com/<you>/<repo>.git
+git push -u origin main
+```
+
+### 2. Backend on Render
+
+1. On https://dashboard.render.com choose **New → Blueprint** and pick your repository. Render reads `render.yaml` and creates the `seat-booking-api` web service.
+2. When it is live, copy its URL (for example `https://seat-booking-api.onrender.com`) and open `https://seat-booking-api.onrender.com/api/events`. You should see the two events as JSON.
+
+`render.yaml` sets:
+- the build command `npm install` and the start command `node server.js`;
+- a 1 GB **persistent disk** at `/var/data`;
+- `DB_PATH=/var/data/booking.db`, so the database lives on that disk. → **Durability**
+
+Express listens on the `PORT` that Render provides.
+
+> **Free plan note:** Render only offers persistent disks on paid plans (Starter, about $7/month). To stay free, set `plan: free` in `render.yaml` and delete the `disk` block and the `DB_PATH` variable. Everything still works and is still ACID-safe (one server, one database file), but the database starts empty after every redeploy and every time the free service goes to sleep (after 15 idle minutes). Then show the restart demo (step 6) locally.
+
+### 3. Frontend on Vercel
+
+1. On https://vercel.com choose **Add New → Project** and import the same repository.
+2. Set **Root Directory** to `client`. The framework is detected as Next.js.
+3. Under **Environment Variables** add `API_URL` = your Render URL, for example `https://seat-booking-api.onrender.com` (no `/api`, no trailing slash).
+4. Click **Deploy**.
+
+`API_URL` is read when the site is **built**. If you change it later, redeploy the Vercel project.
+
+### Before a live demo on the deployed site
+
+- Free Render services sleep. Open the Render URL a minute before you present so it is awake (the first request can take about 50 seconds).
+- Run the concurrency test against the live backend:
+
+```bash
+API_URL=https://seat-booking-api.onrender.com npm test
+```
+
+- `POST /api/admin/reset` is public on the deployed site. It is a demo helper, so anyone with the URL can clear the bookings.
+
+---
+
 ## What would break without transactions?
 
 - **Double booking:** two users check "is the seat free?" at the same time, both get "yes", and both pay for the same seat.

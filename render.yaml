@@ -1,0 +1,26 @@
+# render.yaml: Render Blueprint for the Express backend.
+# Render reads this file when you choose New -> Blueprint and pick the repo.
+#
+# Durability: SQLite needs a disk that survives restarts. Render only offers
+# persistent disks on paid plans, so this uses "starter" + a 1 GB disk.
+#
+# Free alternative: set plan to "free" and delete the "disk" block and the
+# DB_PATH variable. The app still works, but every redeploy, and every
+# sleep after 15 idle minutes, starts with an empty database.
+services:
+  - type: web
+    name: seat-booking-api
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /api/events
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DB_PATH
+        value: /var/data/booking.db
+    disk:
+      name: booking-data
+      mountPath: /var/data
+      sizeGB: 1

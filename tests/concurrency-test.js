@@ -1,8 +1,10 @@
 // tests/concurrency-test.js
 // Proves the booking rules hold under pressure. Start the server first
 // (npm start, or node server.js), then run: npm test
+// To test the deployed backend: API_URL=https://your-api.onrender.com npm test
 
-const API = `http://localhost:${Number(process.env.API_PORT) || 4000}/api`;
+const BASE_URL = process.env.API_URL || `http://localhost:${Number(process.env.API_PORT) || 4000}`;
+const API = `${BASE_URL.replace(/\/+$/, "")}/api`;
 const PARALLEL_REQUESTS = 20;
 
 let failures = 0;

@@ -13,7 +13,8 @@ const {
   BookingConflictError,
 } = require("./bookingService");
 
-const PORT = Number(process.env.API_PORT) || 4000;
+// Hosts such as Render tell the app which port to use through PORT.
+const PORT = Number(process.env.PORT || process.env.API_PORT) || 4000;
 const app = express();
 
 app.use(express.json());
