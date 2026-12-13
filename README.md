@@ -27,7 +27,21 @@ The database file `booking.db` is created and filled with 2 demo events (40 seat
 | `npm test` | Runs the concurrency test (the server must already be running) |
 | `cd client && npx tsc --noEmit` | Type-checks the frontend |
 
-To use a different API port: `API_PORT=5000 npm start`. Express and the Next.js `/api` rewrite both read the same variable.
+### Settings (.env)
+
+All settings are optional. They live in a `.env` file in the project folder, which Express, the test and the Next.js rewrite all read (using Node's built-in `process.loadEnvFile`, no extra package). To create it:
+
+```bash
+cp .env.example .env
+```
+
+| Variable | Default | Used for |
+|---|---|---|
+| `API_PORT` | `4000` | Port Express listens on locally |
+| `DB_PATH` | `booking.db` | Location of the SQLite file (relative to the project folder) |
+| `API_URL` | `http://localhost:<API_PORT>` | Backend address for the `/api` rewrite and `npm test` |
+
+`.env` is not committed to git; `.env.example` is the documented template. A value typed in the terminal wins over the file, for example `API_PORT=5000 npm start`.
 
 ---
 

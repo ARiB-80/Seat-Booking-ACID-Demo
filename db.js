@@ -10,7 +10,7 @@ const Database = require("better-sqlite3");
 // memory. Anything that is committed is still there after a restart.
 // DB_PATH lets a host choose the location. On Render it points at a
 // persistent disk (/var/data/booking.db) that survives redeploys.
-const DB_FILE = process.env.DB_PATH || path.join(__dirname, "booking.db");
+const DB_FILE = path.resolve(__dirname, process.env.DB_PATH || "booking.db");
 fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
 const db = new Database(DB_FILE);
 

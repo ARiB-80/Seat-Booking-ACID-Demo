@@ -2,6 +2,14 @@
 // The Express API. Each route is small: it reads the request, calls
 // bookingService.js and sends back JSON with the right status code.
 
+const fs = require("fs");
+const path = require("path");
+
+// Load settings from .env if the file exists (built into Node, no package).
+// Must run before bookingService/db.js are loaded, because db.js reads DB_PATH.
+const ENV_FILE = path.join(__dirname, ".env");
+if (fs.existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
+
 const express = require("express");
 const {
   getEvents,

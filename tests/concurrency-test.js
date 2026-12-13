@@ -3,6 +3,13 @@
 // (npm start, or node server.js), then run: npm test
 // To test the deployed backend: API_URL=https://your-api.onrender.com npm test
 
+const fs = require("fs");
+const path = require("path");
+
+// Same settings as the server: read .env if it exists.
+const ENV_FILE = path.join(__dirname, "..", ".env");
+if (fs.existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
+
 const BASE_URL = process.env.API_URL || `http://localhost:${Number(process.env.API_PORT) || 4000}`;
 const API = `${BASE_URL.replace(/\/+$/, "")}/api`;
 const PARALLEL_REQUESTS = 20;

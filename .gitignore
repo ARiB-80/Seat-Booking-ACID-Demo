@@ -5,3 +5,6 @@ client/next-env.d.ts
 booking.db
 booking.db-wal
 booking.db-shm
+
+# Local settings (the committed template is .env.example)
+.env
