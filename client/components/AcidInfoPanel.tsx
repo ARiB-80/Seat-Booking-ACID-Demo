@@ -20,13 +20,13 @@ const PROPERTIES = [
     letter: "I",
     name: "Isolation",
     meaning: "Users working at the same time do not interfere.",
-    demo: "BEGIN IMMEDIATE makes booking transactions run one after another. 20 people clicking at once: exactly 1 gets the seat.",
+    demo: "Each booking is a write transaction (BEGIN IMMEDIATE), so bookings run one after another. 20 people clicking at once: exactly 1 gets the seat.",
   },
   {
     letter: "D",
     name: "Durability",
     meaning: "Once confirmed, data is never lost.",
-    demo: "Bookings are written to the booking.db file (WAL mode, synchronous = FULL). Restart the server and they are still there.",
+    demo: "A booking is confirmed only after COMMIT has saved it: to the booking.db file locally, or to the Turso cloud database when deployed. Restart the server and it is still there.",
   },
 ];
 

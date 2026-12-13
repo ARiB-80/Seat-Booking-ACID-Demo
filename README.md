@@ -3,13 +3,15 @@
 A small ticket booking website built for a Web Technologies course. Users pick an event, choose up to 5 seats on a seat map and book them.
 The real point of the project is the database: every booking is an **ACID transaction**, so the same seat can never be booked twice, even when many people click "Book" at the same moment.
 
-**Stack:** Node.js + Express + SQLite (`better-sqlite3`) for the API on port 4000, and Next.js + React + TypeScript for the frontend on port 3000.
+**Stack:** Node.js + Express + SQLite (through `@libsql/client`) for the API on port 4000, and Next.js + React + TypeScript for the frontend on port 3000.
+
+The database is SQLite in both cases: a local file (`booking.db`) on your computer, and a free hosted [Turso](https://turso.tech) database when deployed on Vercel. The same code talks to both, and only the settings differ. (The project first used `better-sqlite3`, which can only open a local file, and a Vercel Function has no lasting disk to keep that file on.)
 
 ---
 
 ## Setup
 
-You need Node.js 20 or newer.
+You need Node.js 22.
 
 ```bash
 npm install      # installs the backend AND the client (via postinstall)
@@ -38,7 +40,9 @@ cp .env.example .env
 | Variable | Default | Used for |
 |---|---|---|
 | `API_PORT` | `4000` | Port Express listens on locally |
-| `DB_PATH` | `booking.db` | Location of the SQLite file (relative to the project folder) |
+| `DB_PATH` | `booking.db` | Location of the local SQLite file (relative to the project folder) |
+| `TURSO_DATABASE_URL` | *(empty)* | When set, use this Turso database instead of the local file |
+| `TURSO_AUTH_TOKEN` | *(empty)* | Access token for that Turso database |
 | `API_URL` | `http://localhost:<API_PORT>` | Backend address for the `/api` rewrite and `npm test` |
 
 `.env` is not committed to git; `.env.example` is the documented template. A value typed in the terminal wins over the file, for example `API_PORT=5000 npm start`.
@@ -66,7 +70,7 @@ client/              Next.js frontend
 |---|---|---|
 | GET | `/api/events` | All events |
 | GET | `/api/events/:id/seats` | All seats of one event, with status |
-| POST | `/api/bookings` | Body `{ "seatIds": [1,2], "customerName": "...", "customerEmail": "..." }`. **201** booked, **409** seat taken (includes `conflicts`), **400** invalid input |
+| POST | `/api/bookings` | Body `{ "seatIds": [1,2], "customerName": "...", "customerEmail": "..." }`. **201** booked, **409** seat taken (includes `conflicts`), **400** invalid input, **503** still busy after many retries (very rare) |
 | GET | `/api/bookings` | Booking history, with seat and event info |
 | POST | `/api/admin/reset` | **Demo helper only:** frees all seats and deletes all bookings |
 
@@ -78,11 +82,11 @@ In the code, search for the tags `[ATOMICITY]`, `[CONSISTENCY]`, `[ISOLATION]` a
 
 | Property | Meaning | File | Function / code |
 |---|---|---|---|
-| **Atomicity** | All or nothing | `bookingService.js` | `bookSeatsTransaction`: the seat update and the booking insert for **all** requested seats run in one `db.transaction(...)`. Any `throw` makes it roll back. |
-| **Consistency** | Rules always hold | `bookingService.js` | `validateBookingInput()`: name, email format, 1–5 seats, no duplicate IDs. In `bookSeatsTransaction`, seats must exist and be available. |
-| | | `db.js` | Schema: `UNIQUE` on `bookings.seat_id`, `CHECK (status IN ('available','booked'))`, foreign keys, `PRAGMA foreign_keys = ON` |
-| **Isolation** | Concurrent users do not interfere | `bookingService.js` | `bookSeats()` calls `bookSeatsTransaction.immediate(...)` (`BEGIN IMMEDIATE`). The conditional `UPDATE ... WHERE id = ? AND status = 'available'` is followed by a `changes === 0` check. |
-| **Durability** | Committed data survives | `db.js` | File database `booking.db` (not in memory), `PRAGMA journal_mode = WAL`, `PRAGMA synchronous = FULL` |
+| **Atomicity** | All or nothing | `bookingService.js` | `bookSeatsOnce()`: the seat update and the booking insert for **all** requested seats run in one `db.transaction("write")`. Any `throw` jumps to `catch`, which calls `tx.rollback()`. |
+| **Consistency** | Rules always hold | `bookingService.js` | `validateBookingInput()`: name, email format, 1–5 seats, no duplicate IDs. In `bookSeatsOnce()`, seats must exist and be available. |
+| | | `db.js` | Schema: `UNIQUE` on `bookings.seat_id`, `CHECK (status IN ('available','booked'))`, foreign keys (libSQL turns `foreign_keys` on for every connection) |
+| **Isolation** | Concurrent users do not interfere | `bookingService.js` | `db.transaction("write")` = `BEGIN IMMEDIATE`. The conditional `UPDATE ... WHERE id = ? AND status = 'available'` is followed by a `rowsAffected === 0` check. `bookSeats()` retries when the write lock is busy. |
+| **Durability** | Committed data survives | `db.js`, `bookingService.js` | `tx.commit()` happens before the 201 reply. Locally: file `booking.db`, `journal_mode = WAL`, `synchronous = FULL` (libSQL default). On Vercel: Turso's durable cloud storage. |
 
 ### The "check then act" race condition
 
@@ -94,7 +98,7 @@ A naive booking does two separate steps:
 If two users run step 1 at the same moment, **both** see `'available'` and **both** book the seat. This project fixes it in two ways:
 
 - **One statement does the check and the action:** `UPDATE seats SET status='booked' WHERE id = ? AND status = 'available'`. If someone was faster, it changes **0 rows**, and we throw "Seat already booked".
-- **`BEGIN IMMEDIATE`** takes the write lock at the start of the transaction, so booking transactions run one after another and never interleave.
+- **`BEGIN IMMEDIATE`** (`db.transaction("write")`) takes the write lock at the start of the transaction, so booking transactions run one after another and never interleave. A booking that arrives while another holds the lock gets "database is busy". `bookSeats()` then waits a few random milliseconds and tries again, until it is its turn. In the 20-request test, 19 requests wait their turn this way, then each sees the seat is already booked and gets a 409.
 
 ---
 
@@ -159,11 +163,18 @@ All tests PASSED.
 
 ---
 
-## Deploying (frontend on Vercel, backend on Render)
+## Deploying on Vercel (frontend + backend) with Turso
 
-The Next.js site goes to **Vercel** and the Express API + SQLite go to **Render**. The browser only talks to the Vercel site: Vercel forwards `/api/*` to Render (the rewrite in `client/next.config.ts`), so there is still no CORS.
+Everything here is free and needs no credit card: Vercel's Hobby plan and Turso's free plan. Both let you sign in with GitHub.
 
-Why not put the backend on Vercel too? Vercel runs code as short-lived serverless functions with a temporary disk that is not shared between instances. `booking.db` would keep disappearing (no Durability), and two instances with two separate copies could each sell the same seat.
+You create **two Vercel projects from the same GitHub repository**:
+
+| Vercel project | Root Directory | What it runs |
+|---|---|---|
+| backend | `.` (the project folder) | `server.js`, the Express API (Vercel detects Express by itself) |
+| frontend | `client` | The Next.js site. Its `/api/*` requests are forwarded to the backend. |
+
+Why not keep `booking.db` on Vercel? A Vercel Function has no lasting, shared disk: the file would keep disappearing (no Durability), and two copies on two machines could each sell the same seat. So the deployed backend uses Turso, a hosted SQLite database.
 
 ### 1. Push the project to GitHub
 
@@ -174,41 +185,42 @@ git remote add origin https://github.com/<you>/<repo>.git
 git push -u origin main
 ```
 
-### 2. Backend on Render
+### 2. Create the Turso database
 
-1. On https://dashboard.render.com choose **New → Blueprint** and pick your repository. Render reads `render.yaml` and creates the `seat-booking-api` web service.
-2. When it is live, copy its URL (for example `https://seat-booking-api.onrender.com`) and open `https://seat-booking-api.onrender.com/api/events`. You should see the two events as JSON.
+1. Sign up at https://turso.tech (GitHub login works).
+2. In the dashboard, create a database, for example `seat-booking`. Pick the location closest to Vercel's default region (Washington, D.C., USA: `iad1`) if you can.
+3. Copy the database **URL**. It looks like `libsql://seat-booking-<you>.turso.io`.
+4. Create a **token** for it and copy it.
 
-`render.yaml` uses Render's **free plan**, with the build command `npm install` and the start command `node server.js`. Express listens on the `PORT` that Render provides.
+You do not need to create tables: the backend creates them and adds the demo events on its first request.
 
-> **Free plan and Durability:** free Render services have no persistent disk. The database starts empty again (with fresh seed data) after every redeploy and every time the service goes to sleep (after 15 idle minutes). Bookings are still ACID-safe while it runs (one server, one database file), but show the restart demo (step 6) **locally**.
->
-> To make bookings survive restarts on Render, upgrade to the Starter plan (about $7/month). In `render.yaml`:
-> 1. set `plan: starter`;
-> 2. add the env var `DB_PATH=/var/data/booking.db`;
-> 3. add a 1 GB `disk` mounted at `/var/data`.
->
-> The comment at the top of `render.yaml` shows the exact lines.
+### 3. Backend on Vercel
 
-### 3. Frontend on Vercel
+1. On https://vercel.com choose **Add New → Project** and import the repository.
+2. Leave **Root Directory** as the project root (`./`). Vercel detects Express from `server.js`.
+3. Under **Environment Variables** add:
+   - `TURSO_DATABASE_URL` = the URL from step 2
+   - `TURSO_AUTH_TOKEN` = the token from step 2
+4. Click **Deploy**. When it finishes, copy the address, for example `https://seat-booking-api.vercel.app`, and open `https://seat-booking-api.vercel.app/api/events`. You should see the two events as JSON.
 
-1. On https://vercel.com choose **Add New → Project** and import the same repository.
+`vercel.json` sets the install command to `npm install --ignore-scripts`. Without it, the `postinstall` script would also install the whole Next.js client into the backend.
+
+### 4. Frontend on Vercel
+
+1. **Add New → Project** again and import the **same** repository.
 2. Set **Root Directory** to `client`. The framework is detected as Next.js.
-3. Under **Environment Variables** add `API_URL` = your Render URL, for example `https://seat-booking-api.onrender.com` (no `/api`, no trailing slash).
-4. Click **Deploy**.
+3. Under **Environment Variables** add `API_URL` = the backend address from step 3, for example `https://seat-booking-api.vercel.app` (no `/api`, no trailing slash).
+4. Click **Deploy** and open the site.
 
-`API_URL` is read when the site is **built**. If you change it later, redeploy the Vercel project.
+`API_URL` is read when the site is **built**. If you change it later, redeploy the frontend project.
 
-### Before a live demo on the deployed site
-
-- Free Render services sleep. Open the Render URL a minute before you present so it is awake (the first request can take about 50 seconds).
-- Run the concurrency test against the live backend:
+### Check the deployed backend
 
 ```bash
-API_URL=https://seat-booking-api.onrender.com npm test
+API_URL=https://seat-booking-api.vercel.app npm test
 ```
 
-- `POST /api/admin/reset` is public on the deployed site. It is a demo helper, so anyone with the URL can clear the bookings.
+Note that `POST /api/admin/reset` is public on the deployed site. It is a demo helper, so anyone with the URL can clear the bookings.
 
 ---
 

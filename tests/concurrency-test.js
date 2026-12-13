@@ -1,7 +1,7 @@
 // tests/concurrency-test.js
 // Proves the booking rules hold under pressure. Start the server first
 // (npm start, or node server.js), then run: npm test
-// To test the deployed backend: API_URL=https://your-api.onrender.com npm test
+// To test the deployed backend: API_URL=https://your-backend.vercel.app npm test
 
 const fs = require("fs");
 const path = require("path");

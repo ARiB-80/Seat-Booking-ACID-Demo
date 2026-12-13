@@ -4,7 +4,7 @@
 //
 // Locally the API is http://localhost:4000 (or API_PORT).
 // When deployed, set API_URL to the backend address, for example
-// API_URL=https://seat-booking-api.onrender.com
+// API_URL=https://seat-booking-api.vercel.app
 // Vercel reads this at BUILD time: after changing it, redeploy.
 import fs from "fs";
 import path from "path";
