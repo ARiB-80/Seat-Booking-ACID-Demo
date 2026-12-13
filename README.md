@@ -165,14 +165,16 @@ git push -u origin main
 1. On https://dashboard.render.com choose **New → Blueprint** and pick your repository. Render reads `render.yaml` and creates the `seat-booking-api` web service.
 2. When it is live, copy its URL (for example `https://seat-booking-api.onrender.com`) and open `https://seat-booking-api.onrender.com/api/events`. You should see the two events as JSON.
 
-`render.yaml` sets:
-- the build command `npm install` and the start command `node server.js`;
-- a 1 GB **persistent disk** at `/var/data`;
-- `DB_PATH=/var/data/booking.db`, so the database lives on that disk. → **Durability**
+`render.yaml` uses Render's **free plan**, with the build command `npm install` and the start command `node server.js`. Express listens on the `PORT` that Render provides.
 
-Express listens on the `PORT` that Render provides.
-
-> **Free plan note:** Render only offers persistent disks on paid plans (Starter, about $7/month). To stay free, set `plan: free` in `render.yaml` and delete the `disk` block and the `DB_PATH` variable. Everything still works and is still ACID-safe (one server, one database file), but the database starts empty after every redeploy and every time the free service goes to sleep (after 15 idle minutes). Then show the restart demo (step 6) locally.
+> **Free plan and Durability:** free Render services have no persistent disk. The database starts empty again (with fresh seed data) after every redeploy and every time the service goes to sleep (after 15 idle minutes). Bookings are still ACID-safe while it runs (one server, one database file), but show the restart demo (step 6) **locally**.
+>
+> To make bookings survive restarts on Render, upgrade to the Starter plan (about $7/month). In `render.yaml`:
+> 1. set `plan: starter`;
+> 2. add the env var `DB_PATH=/var/data/booking.db`;
+> 3. add a 1 GB `disk` mounted at `/var/data`.
+>
+> The comment at the top of `render.yaml` shows the exact lines.
 
 ### 3. Frontend on Vercel
 

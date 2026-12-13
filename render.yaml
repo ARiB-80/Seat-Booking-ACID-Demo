@@ -1,26 +1,27 @@
 # render.yaml: Render Blueprint for the Express backend.
 # Render reads this file when you choose New -> Blueprint and pick the repo.
 #
-# Durability: SQLite needs a disk that survives restarts. Render only offers
-# persistent disks on paid plans, so this uses "starter" + a 1 GB disk.
+# This uses Render's FREE plan. Free services have no persistent disk, so
+# booking.db lives on a temporary disk: it starts empty (re-seeded) after
+# every redeploy and every time the service sleeps (after 15 idle minutes).
+# Bookings are still ACID-safe: one server, one database file.
 #
-# Free alternative: set plan to "free" and delete the "disk" block and the
-# DB_PATH variable. The app still works, but every redeploy, and every
-# sleep after 15 idle minutes, starts with an empty database.
+# To make bookings survive restarts (real Durability), upgrade:
+#   1. set plan to "starter"
+#   2. add under envVars:   - key: DB_PATH
+#                             value: /var/data/booking.db
+#   3. add to the service:  disk:
+#                             name: booking-data
+#                             mountPath: /var/data
+#                             sizeGB: 1
 services:
   - type: web
     name: seat-booking-api
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm install
     startCommand: node server.js
     healthCheckPath: /api/events
     envVars:
       - key: NODE_VERSION
         value: "22"
-      - key: DB_PATH
-        value: /var/data/booking.db
-    disk:
-      name: booking-data
-      mountPath: /var/data
-      sizeGB: 1
