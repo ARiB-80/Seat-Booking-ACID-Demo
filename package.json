@@ -1,0 +1,23 @@
+{
+  "name": "seat-booking",
+  "version": "1.0.0",
+  "description": "Online seat booking system that demonstrates ACID database transactions",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "concurrently -n api,web -c green,blue \"node server.js\" \"npm run dev --prefix client\"",
+    "server": "node server.js",
+    "test": "node tests/concurrency-test.js",
+    "postinstall": "npm install --prefix client"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

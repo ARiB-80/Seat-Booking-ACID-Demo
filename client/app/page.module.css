@@ -1,0 +1,71 @@
+.page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.kicker {
+  font-weight: 800;
+  font-size: 0.8rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.lead {
+  max-width: 34ch;
+  font-size: 1.2rem;
+  color: var(--muted);
+}
+
+/* Seat map on the left, form on the right. Stacked on small screens. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.mapColumn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.formColumn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-left: var(--space-4);
+  border-left: var(--border);
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .formColumn {
+    padding-left: 0;
+    padding-top: var(--space-4);
+    border-left: none;
+    border-top: var(--border);
+  }
+}
+
+@media (max-width: 480px) {
+  .page {
+    padding: var(--space-4) 0.75rem;
+    gap: var(--space-4);
+  }
+}

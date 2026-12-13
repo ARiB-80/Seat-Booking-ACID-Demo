@@ -1,0 +1,7 @@
+node_modules/
+client/node_modules/
+client/.next/
+client/next-env.d.ts
+booking.db
+booking.db-wal
+booking.db-shm
